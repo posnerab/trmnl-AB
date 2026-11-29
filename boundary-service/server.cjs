@@ -116,7 +116,7 @@ async function main() {
   try {input=JSON.parse(await fs.readFile(path.join(state,'input.json'),'utf8'));}catch{}
   // A restart regenerates frames instead of trusting old template/source revisions.
   const tmp=path.join(state,'fallback.png');
-  await renderer.render({error:'Refresh delayed. Reconnectingâ€¦',current_time:'â€”'},tmp);
+  await renderer.render({error:'Refresh delayed. Reconnecting\u2026',current_time:'\u2014'},tmp);
   const data=await fs.readFile(tmp);fallback=crypto.createHash('sha256').update(data).digest('hex')+'.png';await fs.rename(tmp,path.join(state,'images',fallback));
   await renderer.close();
   const server=http.createServer((req,res)=>handler(req,res).catch(()=>json(res,500,{error:'Unavailable'})));
