@@ -227,7 +227,7 @@ test("Chanukah is active after sunset and special Shabbos metadata is included",
   const result = buildPayload(input, { now: "2026-12-04T22:00:00-06:00" });
   assert.equal(result.holiday.name, "Chanukah");
   assert.equal(result.holiday.detail, "Today");
-  assert.equal(result.special_shabbos, "Shabbos Mevarchim Teves");
+  assert.equal(result.special_shabbos, "Chanukah · Shabbos Mevarchim Teves");
 });
 
 test("one Shema chooses the latest Gra or MGA variant, excluding Baal Hatanya", () => {
@@ -343,4 +343,42 @@ test('boundary midnight uses local civil date across both DST offsets', () => {
     for (const key of Object.keys(input.IDX_0.times)) input.IDX_0.times[key]=input.IDX_0.times[key].replace('-05:00',offset);
     assert.equal(buildPayload(input,{now:day+'T23:59:00'+offset,transitionMetadata:true}).next_transition_at,utc);
   }
+});
+
+test("Chanukah candles change at local sunset, independent of lighting times", () => {
+  const events = Array.from({ length: 8 }, (_, i) => ({
+    category: "holiday", subcat: "major", date: `2026-12-${String(4 + i).padStart(2, "0")}T16:42:00-06:00`,
+    title: `Chanukah: ${i + 1} ${i ? "Candles" : "Candle"}`
+  }));
+  for (let i = 0; i <= 8; i++) {
+    const day = `2026-12-${String(4 + i).padStart(2, "0")}`;
+    const input = fixture(day, events);
+    const sunset = Date.parse(input.IDX_0.times.sunset);
+    assert.equal(buildPayload(input, { now: sunset - 1 }).chanukah_candles, i);
+    assert.equal(buildPayload(input, { now: sunset }).chanukah_candles, (i + 1) % 9);
+  }
+});
+
+test("This Shabbos keeps Friday candles and overlapping Shabbos notes together", () => {
+  const input = fixture("2026-12-06", [
+    { category: "parashat", title: "Parshas Miketz", date: "2026-12-12" },
+    { category: "holiday", subcat: "major", title: "Chanukah: 8th Day", date: "2026-12-12" },
+    { category: "roshchodesh", title: "Rosh Chodesh Teves", date: "2026-12-12" },
+    { category: "candles", date: "2026-12-11T16:01:00-06:00" }
+  ]);
+  const result = buildPayload(input, { now: "2026-12-06T12:00:00-06:00" });
+  assert.equal(result.parasha_english, "Mikeitz");
+  assert.equal(result.shabbos_candles, "3:58 PM");
+  assert.equal(result.special_shabbos, "Chanukah · Rosh Chodesh Teves");
+});
+
+test("Friday candle time matches the Friday zman and remains visible on Shabbos", () => {
+  const friday = fixture("2026-06-12", []);
+  assert.equal(buildPayload(friday, { now: "2026-06-12T14:00:00-05:00" }).shabbos_candles, "7:04 PM");
+  const saturday = fixture("2027-01-09", [
+    { category: "candles", date: "2027-01-08T16:14:00-06:00" },
+    { category: "candles", date: "2027-01-15T16:22:00-06:00" }
+  ]);
+  assert.equal(buildPayload(saturday, { now: "2027-01-09T14:00:00-06:00" }).shabbos_candles, "4:14 PM");
+  assert.equal(buildPayload(saturday, { now: "2027-01-09T22:00:00-06:00" }).shabbos_candles, "4:22 PM");
 });

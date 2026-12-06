@@ -41,7 +41,7 @@ async function sources() {
   if(now-lastSolar>=6*3600000 || !input.IDX_0) {
     try {
       const [solar,calendar]=await Promise.all([
-        fetchJSON(`https://www.hebcal.com/zmanim?cfg=json&sec=1&zip=53216&start=${shiftDay(day,-1)}&end=${shiftDay(day,3)}`),
+        fetchJSON(`https://www.hebcal.com/zmanim?cfg=json&sec=1&zip=53216&start=${shiftDay(day,-1)}&end=${shiftDay(day,7)}`),
         fetchJSON(`https://www.hebcal.com/hebcal?v=1&cfg=json&zip=53216&start=${shiftDay(day,-1)}&end=${shiftDay(day,370)}&d=on&s=on&c=on&M=on&lg=a&maj=on&min=on&mf=on&nx=on&ss=on&mvch=on&leyning=off`)
       ]);
       const candidate={...input,IDX_0:solar,IDX_1:calendar}; payloadAt(candidate,now);
@@ -64,7 +64,7 @@ async function makeFrame(payload, validFrom) {
   const hash=crypto.createHash('sha256').update(bytes).digest('hex');
   const name=`${hash}.png`;
   await fs.rename(temporary,path.join(state,'images',name));
-  return {name, fingerprint:fingerprint(payload),validFrom,validUntil:Date.parse(payload.next_transition_at),nextTransition:payload.next_transition_at, nextZman:payload.next_zman,contextTile:payload.mamish?'mamish':'lunar',mamishScore:payload.mamish?.score??null,
+  return {name, fingerprint:fingerprint(payload),validFrom,validUntil:Date.parse(payload.next_transition_at),nextTransition:payload.next_transition_at, nextZman:payload.next_zman,contextTile:[payload.mamish && 'mamish', payload.lunar && 'lunar'].filter(Boolean).join('+'),mamishScore:payload.mamish?.score??null,
     mamishLabel:payload.mamish?.label??null, mamishObservedAt:payload.mamish?.observedAt??null, renderedAt:Date.now()};
 }
 async function prepare() {

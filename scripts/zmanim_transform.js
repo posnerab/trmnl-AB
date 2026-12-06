@@ -759,8 +759,29 @@ function buildPayload(input, options) {
   const hebrewDay = calendarItems.find(e => e.category === "hebdate" && e.date === jewishKey);
   const parashaItem = calendarItems.find(e => e.category === "parashat" && e.date === shabbosKey)
     || calendarItems.find(e => e.category === "holiday" && e.subcat === "major" && e.date === shabbosKey);
-  const specialShabbos = calendarItems.filter(e => e.date === shabbosKey && (e.category === "mevarchim" || e.subcat === "shabbat"))
-    .map(e => (e.title || "").replace("Mevorchim Chodesh", "Shabbos Mevarchim").replace("Shabbat", "Shabbos")).join(" · ");
+  const fridayKey = shiftKey(shabbosKey, -1);
+  const fridaySolar = parseTimesForDay(zmanimData, fridayKey);
+  const fridayEvent = calendarItems.find(e => e.category === "candles" && e.date.startsWith(fridayKey + "T"));
+  const shabbosCandles = parseCbjCandleLighting(fridayKey)
+    || (fridaySolar && fridayCandleTime(fridaySolar, findHebrewDate(calendarData, fridayKey)))
+    || (fridayEvent && new Date(fridayEvent.date));
+  // Hebcal dates numbered candle events on the evening that starts the Jewish day.
+  // Use the evening's civil date even on Friday or Saturday when lighting is offset.
+  const candleEvening = shiftKey(jewishKey, -1);
+  const candleEvent = calendarItems.find(e => e.category === "holiday" &&
+    e.date.slice(0, 10) === candleEvening && /^Chanukah: [1-8] Candles?$/i.test(e.title));
+  const candleCount = candleEvent ? Number(candleEvent.title.match(/[1-8]/)[0]) : 0;
+  function calendarNotes(day) {
+    const names = calendarItems.filter(e => {
+      if (e.category === "mevarchim" || e.category === "roshchodesh") return e.date === day;
+      if (e.category !== "holiday" || /^Erev /.test(e.title)) return false;
+      const observedDay = e.date.includes("T") ? shiftKey(e.date.slice(0, 10), 1) : e.date;
+      return observedDay === day;
+    }).map(e => holidayName(e.title || "").replace("Mevorchim Chodesh", "Shabbos Mevarchim").replace("Shabbat", "Shabbos"));
+    return [...new Set(names)];
+  }
+  const shabbosNotes = calendarNotes(shabbosKey).filter(name => name !== parashaItem?.title);
+  const todayNotes = jewishKey === shabbosKey ? [] : calendarNotes(jewishKey).filter(name => !shabbosNotes.includes(name));
   const holidays = calendarItems.filter(e => e.category === "holiday" && ["major", "minor", "fast"].includes(e.subcat) && !/^Erev /.test(e.title || ""));
   const activeHoliday = holidays.find(e => (e.date.includes("T") ? shiftKey(e.date.slice(0, 10), 1) : e.date) === jewishKey);
   let holiday = null;
@@ -782,7 +803,10 @@ function buildPayload(input, options) {
     hdate_hebrew: hebrewDateWithYear(hebrewDay),
     parasha_english: parashaItem ? normalizeParashaName(parashaItem.title_orig || parashaItem.title) : "Parasha unavailable",
     parasha_hebrew: parashaItem ? (parashaItem.hebrew || "").replace(/^(פרשת|פרשה)\s+/, "") : "",
-    special_shabbos: specialShabbos,
+    special_shabbos: shabbosNotes.join(" · "),
+    shabbos_candles: shabbosCandles && Number.isFinite(shabbosCandles.getTime()) ? formatClock(shabbosCandles) : null,
+    today_notes: todayNotes.join(" · "),
+    chanukah_candles: candleCount,
     holiday,
     calendar_through: Object.keys(CBJ_MINCHA_SCHEDULE).sort().slice(-1)[0],
     next_icon: payload.zman_rows[0]?.icon || zmanIcon(""),
@@ -1024,6 +1048,11 @@ function buildPayload(input, options) {
     return month === "Tishrei" && day < 15;
   }
 
+  function fridayCandleTime(solar, hebrewDate) {
+    return isEarlyShabbosSeason(hebrewDate) && solar.plagHaMincha
+      ? addMinutes(solar.plagHaMincha, 11) : addMinutes(solar.sunset, -18);
+  }
+
   function buildCurrentPeriodPayload({ now: current, todayWeekday: day, times: z, cbjMincha, cbjCandleLighting, cbjMaariv, cbjEvents, hdate: hd, parasha: p, location }) {
     const sunrise = z.sunrise;
     const chatzot = z.chatzot;
@@ -1050,9 +1079,7 @@ function buildPayload(input, options) {
       if (day === 6) {
         relevantTimes = [["Sunset", sunset], ["Maariv", cbjMaariv], ["Havdalah", havdalah]];
       } else if (day === 5) {
-        const candleLighting = cbjCandleLighting ||
-          (isEarlyShabbosSeason(hd) && z.plagHaMincha
-            ? addMinutes(z.plagHaMincha, 11) : addMinutes(sunset, -18));
+        const candleLighting = cbjCandleLighting || fridayCandleTime(z, hd);
         relevantTimes = [["Candle Lighting", candleLighting], ["Sunset", addMinutes(sunset, -1)]];
       } else relevantTimes = [["Sunset", sunset]];
     } else if (day === 6) {

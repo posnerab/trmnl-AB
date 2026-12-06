@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { rotationAt, applyMamish } = require('../boundary-service/mamish.cjs');
+const { applyMamish } = require('../boundary-service/mamish.cjs');
 const now = Date.parse('2026-11-15T16:00:00Z');
 const weather = (feelsLike = 40, time = now) => ({
   temperature: 40, feelsLike, time: new Date(time).toISOString(),
@@ -22,16 +22,15 @@ test('tile shows the Weather Mamish score and native clothing label at each cuto
   }
   assert.equal(applyMamish(payload, weather(null), now), payload);
 });
-test('alternates only the lunar slot on all four quarter-hours including DST repeats',()=>{
-  for (const hour of ['2026-11-15T16:','2026-11-01T06:','2026-11-01T07:','2026-03-08T08:']) {
-    for (const [minute,expected] of [['00',true],['14',true],['15',false],['29',false],['30',true],['44',true],['45',false],['59',false]]) {
-      assert.equal(rotationAt(Date.parse(hour+minute+':00Z')).showMamish,expected);
-    }
+test('a fresh score and the moon share every quarter of the hour', () => {
+  for (const minute of [0, 15, 30, 45, 59]) {
+    const result = applyMamish(payload, weather(), now + minute * 60000);
+    assert.equal(result.mamish.label, 'Light jacket');
+    assert.match(result.mamish.gauge, new RegExp('>' + result.mamish.score + '</text>'));
+    assert.doesNotMatch(result.mamish.gauge, /<path/);
+    assert.deepEqual(result.lunar, payload.lunar);
+    assert.equal(result.next_transition_at, '2026-11-15T17:00:00.000Z');
   }
-  const first=applyMamish(payload,weather(),now), second=applyMamish(payload,weather(),now+900000);
-  assert(first.mamish); assert.equal(second.mamish,null); assert.deepEqual(second.lunar,payload.lunar);
-  assert.deepEqual(first.next_zman,payload.next_zman);
-  assert.equal(first.next_transition_at,'2026-11-15T16:15:00.000Z');
 });
 test('zman boundary takes priority and a score expires instead of showing stale data',()=>{
   assert.equal(applyMamish({...payload,next_transition_at:'2026-11-15T16:02:00Z'},weather(),now).next_transition_at,'2026-11-15T16:02:00.000Z');

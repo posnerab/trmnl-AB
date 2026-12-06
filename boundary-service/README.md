@@ -15,14 +15,12 @@ millisecond after their inclusive boundary. Midnight uses Milwaukee civil time,
 not a 24-hour duration across DST. Both transform copies must stay identical.
 
 The worker pre-renders the next screen when the transition is within 16 minutes.
-The lunar tile alternates with Weather Mamish on each quarter-hour: Mamish at
-:00–:15 and :30–:45, moon at :15–:30 and :45–:00 (Milwaukee time, including DST).
-These slot boundaries join the Zman transition planner; only the lunar tile
-changes. Earlier Zman boundaries still take priority. The score uses the same
+Weather Mamish and lunar phase appear side by side at every refresh.
+The score uses the same
 pinned `score.js` as `abie.live/weather-mamish`, including its clothing labels, Fahrenheit
 units and Open-Meteo request. The Mamish tile checks every five minutes at the
 same coordinates Weather Mamish uses for Milwaukee ZIP 53216. Missing/invalid weather or a reading at
-least 60 minutes old keeps the moon visible. A displayed score also expires at
+least 60 minutes old shows the clothing rating as unavailable. A displayed score also expires at
 that freshness boundary. Source updates rebuild future frames when their content
 or expiry changes. The separate weather tile continues to show the Milwaukee Tempest station.
 
@@ -101,8 +99,7 @@ Commit the canonical `abie.live/weather-mamish/score.js` first, then run
 `node scripts/vendor_mamish.cjs` from the TRMNL parent and commit the generated
 module and `source.json`. `--check` checks parity with the sibling checkout.
 Include `boundary-service/vendor/` in deployment; the Pi does not load scoring
-code from another repository or the network at runtime. The standalone TRMNL
-cloud plugin still shows lunar data; the active Redirect renderer owns rotation.
+code from another repository or the network at runtime. The active Redirect renderer supplies the clothing rating alongside the lunar data.
 
 ## Checks and rollback
 

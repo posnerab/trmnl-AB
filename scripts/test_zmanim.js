@@ -70,14 +70,17 @@ async function main() {
   const endDate = end.toISOString().slice(0, 10);
 
   const zmanimUrl = new URL("https://www.hebcal.com/zmanim");
-  const tomorrow = new Date(`${date}T12:00:00Z`);
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const start = new Date(`${date}T12:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - 1);
+  const startDate = start.toISOString().slice(0, 10);
+  const weekEnd = new Date(`${date}T12:00:00Z`);
+  weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
   zmanimUrl.search = new URLSearchParams({
     cfg: "json",
     sec: "1",
     zip: ZIP,
-    start: date,
-    end: tomorrow.toISOString().slice(0, 10)
+    start: startDate,
+    end: weekEnd.toISOString().slice(0, 10)
   });
 
   const calendarUrl = new URL("https://www.hebcal.com/hebcal");
@@ -91,7 +94,7 @@ async function main() {
     M: "on",
     lg: "a",
     maj: "on", min: "on", mf: "on", nx: "on", ss: "on", mvch: "on", leyning: "off",
-    start: date,
+    start: startDate,
     end: endDate
   });
 
