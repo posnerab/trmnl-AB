@@ -195,6 +195,22 @@ test("missing or stale environment sources never remove the zmanim", () => {
   assert.equal(result.lunar, null);
 });
 
+test("Teves spelling follows the displayed Jewish date through sunset", () => {
+  const input = fixture("2026-12-11", [
+    { category: "hebdate", date: "2026-12-12", hdate: "2 Tevet 5787", hebrew: "ב׳ טבת" },
+    { category: "roshchodesh", date: "2026-12-11", title: "Rosh Chodesh Tevet" }
+  ]);
+  input.IDX_1.items[0].hdate = "1 Tevet 5787";
+  input.IDX_0.times.sunset = "2026-12-11T16:15:00-06:00";
+  const before = buildPayload(input, { now: "2026-12-11T16:14:59-06:00" });
+  assert.equal(before.hdate, "1 Teves 5787");
+  assert.equal(before.display_hdate, "1 Teves 5787");
+  assert.equal(before.today_notes, "Rosh Chodesh Teves");
+  const after = buildPayload(input, { now: input.IDX_0.times.sunset });
+  assert.equal(after.display_hdate, "2 Teves 5787");
+  assert.equal(after.hdate_hebrew, "ב׳ טבת תשפ״ז");
+});
+
 test("Hebrew year removes the thousands prefix without duplicating an existing year", () => {
   const input = fixture("2026-06-07", []);
   Object.assign(input.IDX_1.items[0], { hdate: "22 Sivan 5786", hebrew: "כ״ב סיון ה׳תשפ״ו" });

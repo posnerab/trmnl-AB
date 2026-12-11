@@ -780,7 +780,7 @@ function buildPayload(input, options) {
     }).map(e => holidayName(e.title || "").replace("Mevorchim Chodesh", "Shabbos Mevarchim").replace("Shabbat", "Shabbos"));
     return [...new Set(names)];
   }
-  const shabbosNotes = calendarNotes(shabbosKey).filter(name => name !== parashaItem?.title);
+  const shabbosNotes = calendarNotes(shabbosKey).filter(name => name !== calendarSpelling(parashaItem?.title || ""));
   const todayNotes = jewishKey === shabbosKey ? [] : calendarNotes(jewishKey).filter(name => !shabbosNotes.includes(name));
   const holidays = calendarItems.filter(e => e.category === "holiday" && ["major", "minor", "fast"].includes(e.subcat) && !/^Erev /.test(e.title || ""));
   const activeHoliday = holidays.find(e => (e.date.includes("T") ? shiftKey(e.date.slice(0, 10), 1) : e.date) === jewishKey);
@@ -799,7 +799,7 @@ function buildPayload(input, options) {
     ...(options && options.transitionMetadata ? {
       next_transition_at: new Date(Math.min(...transitionTimes.filter(t => t > now.getTime()))).toISOString()
     } : {}),
-    display_hdate: hebrewDay ? hebrewDay.hdate : payload.hdate,
+    display_hdate: hebrewDay?.hdate ? calendarSpelling(hebrewDay.hdate) : payload.hdate,
     hdate_hebrew: hebrewDateWithYear(hebrewDay),
     parasha_english: parashaItem ? normalizeParashaName(parashaItem.title_orig || parashaItem.title) : "Parasha unavailable",
     parasha_hebrew: parashaItem ? (parashaItem.hebrew || "").replace(/^(פרשת|פרשה)\s+/, "") : "",
@@ -882,7 +882,11 @@ function buildPayload(input, options) {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
   }
 
-  function holidayName(title) { return /^Chanukah:/.test(title || "") ? "Chanukah" : title; }
+  function calendarSpelling(text) {
+    return text.replace(/\bTevet\b/g, "Teves");
+  }
+
+  function holidayName(title) { return /^Chanukah:/.test(title || "") ? "Chanukah" : calendarSpelling(title || ""); }
 
   function zmanIcon(name) {
     const sun = '<circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>';
@@ -1009,7 +1013,7 @@ function buildPayload(input, options) {
 
   function normalizeParashaName(name) {
     if (!name) return name;
-    const cleaned = name
+    const cleaned = calendarSpelling(name)
       .replace(/^Parashat\s+/i, "")
       .replace(/^Parshas\s+/i, "")
       .trim();
@@ -1023,7 +1027,7 @@ function buildPayload(input, options) {
     const item = ((data && data.items) || []).find((entry) => {
       return entry.category === "hebdate" && entry.date === dateString;
     });
-    return (item && item.hdate) || "Unknown";
+    return item?.hdate ? calendarSpelling(item.hdate) : "Unknown";
   }
 
   function findUpcomingParasha(data, currentDate, currentWeekday) {
