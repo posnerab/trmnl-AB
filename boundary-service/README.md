@@ -38,8 +38,10 @@ Hebcal solar/calendar data is fetched independently every six hours with current
 and future civil dates. A private Python helper reads only weather, AQI and lunar
 inputs from the existing Zmanim merge every 15 minutes; account/device metadata
 is discarded. Weather retains the canonical three-hour freshness check. The
-source helper can request a refresh of the original merged plugin and its
-dependencies using `TRMNL_REFRESH_ALIAS`. A queued refresh is asynchronous: the
+source helper uses the existing `TRMNL_REFRESH_ALIAS` bearer credential for
+both the refresh and the merge_variables GET in one HTTPS session. It never
+uses the editor MCP key. A rejected refresh or incomplete merge reports
+delayed sources and leaves the last complete input in place. A queued refresh is asynchronous: the
 following read may still contain the previous observations, which remain subject
 to their own freshness checks. Ambiguous refresh submissions are not replayed.
 
@@ -55,7 +57,7 @@ belongs in `/etc/trmnl-boundary.env`.
 
 ## Installation and release
 
-1. Run `npm test` in the parent; inspect an actual Pi-rendered 800x480 1-bit PNG.
+1. Run `npm test` and `python3 -B -m unittest discover -s boundary-service` in the parent, then inspect an actual Pi-rendered 800x480 1-bit PNG.
    Commit/push the plugin mirror, parent tooling and `abie.live` routing change.
    Verify clean Pi checkouts, then fetch/pull `main --ff-only` (never overwrite
    the historical dirty `/var/www/trmnl-zmanim` checkout).
@@ -75,8 +77,8 @@ belongs in `/etc/trmnl-boundary.env`.
 5. The existing Pi `/home/xander/.shared-credentials.env` unlocks its existing
    shared store through `start.sh`. Never pass this shell-format unlock file
    to systemd `EnvironmentFile`: invalid assignments can be logged verbatim.
-   Verify `trmnl:zmanim` is usable without displaying it. Set
-   `TRMNL_REFRESH_ALIAS=<approved-current-account-key-alias>` in the optional
+   Set
+   `TRMNL_REFRESH_ALIAS=<approved-current-account-key-alias>` in the required
    root-owned `/etc/trmnl-boundary.env`; never put the value there. This key must
    already be installed through the documented credential workflow.
 6. Install `trmnl-boundary.service` into `/etc/systemd/system`, daemon-reload and
