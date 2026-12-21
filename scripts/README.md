@@ -1,53 +1,25 @@
 # Scripts
 
-Utility scripts for TRMNL credential and MCP management.
+## Zmanim MCP
 
-## `trmnl-helper.py`
-
-General utility for credentials and MCP operations.
-
-### Commands
-
-**List stored credentials:**
-```bash
-python scripts/trmnl-helper.py list
-```
-
-**Get a credential value:**
-```bash
-python scripts/trmnl-helper.py get zmanim
-```
-
-**Test MCP connection:**
-```bash
-python scripts/trmnl-helper.py test-mcp [credential-name]
-```
-
-If credential name is omitted, defaults to the best match in the `trmnl` namespace.
-
-Examples:
-```bash
-python scripts/trmnl-helper.py test-mcp
-python scripts/trmnl-helper.py test-mcp zmanim
-```
-
-## `test_mcp_connection.py`
-
-Standalone script for detailed MCP connection testing with a specific credential.
+Run these commands from trmnl-AB with the sibling shared and smarthome
+repositories installed. The helpers use the smarthome Python environment.
+The optional name `zmanim` or `trmnl:zmanim` selects the fixed Zmanim target.
 
 ```bash
 python scripts/test_mcp_connection.py
-python scripts/test_mcp_connection.py zmanim
+python scripts/trmnl-helper.py test-mcp zmanim
+python scripts/query_plugin_info.py
+python scripts/plugin_settings.py
+python scripts/trmnl-mcp-keyring.py --check
 ```
 
-This script retrieves a credential from the `trmnl` namespace and performs a full connection test with response details.
-
-## Usage Notes
-
-- All scripts use the `.venv` Python interpreter automatically via shebang
-- Credentials are retrieved from the shared keyring helper linked into the repo
-- Non-interactive unlocks use `SHARED_CREDENTIALS_MASTER_PASSWORD`
-- Run from the repo root: `python scripts/trmnl-helper.py [command]`
+The check reads the live plugin identity. The info command lists the local
+tools and settings. The settings command also reads merged variables.
+Without `--check` the launcher serves MCP over stdio. Use `--plugin-key`
+only to explicitly test or launch the separate hosted MCP with its own
+working plugin credential. No secrets go into URLs or arguments.
+`trmnl-helper.py list` lists aliases and `get` reports availability only.
 
 ## Zmanim transform tester
 
