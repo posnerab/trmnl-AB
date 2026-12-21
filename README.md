@@ -46,8 +46,9 @@ see [the plugin's parity notes](plugins/zmanim/README.md#nextzman-parity).
 
 ## MCP and Credentials
 
-The workspace MCP registry configures `trmnl_zmanim`. Its local proxy reads
-`trmnl:zmanim` from the shared credential manager when it starts. See the
+The workspace MCP registry configures `trmnl_zmanim`. Its local server accepts only
+the `trmnl:zmanim` target and reads `trmnl:boundary_api` for the fixed Zmanim
+API path. The separate hosted plugin key is only used with `--plugin-key`. See the
 [workspace MCP guide](../MCP.md) for setup and verification.
 
 A shared credential manager is linked into this repo at `credential_manager.py`.
