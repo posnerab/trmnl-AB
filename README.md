@@ -112,3 +112,8 @@ The Pi [boundary service](boundary-service/README.md) reuses the canonical
 transform and full Liquid layout, pre-renders upcoming transitions and supplies
 TRMNL Redirect with a variable sleep interval. Its deployment and activation
 checks are separate from the hosted Plugin Merge configuration.
+
+## Wi-Fi and internet outages
+
+See [standby radio and offline OG+ firmware](reserve/README.md) for the
+wired Pi fallback, private calendar build, activation tests and rollback.

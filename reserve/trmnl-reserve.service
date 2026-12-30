@@ -1,0 +1,20 @@
+[Unit]
+Description=TRMNL standby radio on the wired Pi
+After=NetworkManager.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+RuntimeDirectory=trmnl-reserve
+RuntimeDirectoryMode=0700
+UMask=0077
+PrivateMounts=yes
+ExecStart=/usr/bin/unshare --mount --propagation private /usr/bin/python3 -I /usr/local/lib/trmnl-reserve/radio.py
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+KillMode=mixed
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
