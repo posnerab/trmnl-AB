@@ -1,10 +1,11 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from fetch_sources import BASE, fetch
 
 
 class SourceTests(unittest.TestCase):
     def setUp(self):
+        self.sleep = self.enterContext(patch('fetch_sources.time.sleep'))
         self.session = Mock()
         self.session.post.return_value.status_code = 202
         self.session.get.return_value.status_code = 200
@@ -15,10 +16,21 @@ class SourceTests(unittest.TestCase):
 
     def test_only_display_data(self):
         result = fetch(self.session)
+        self.sleep.assert_called_once_with(8)
         self.session.post.assert_called_once_with(BASE + 'refreshes', json={}, timeout=(2, 20), allow_redirects=False)
         self.session.get.assert_called_once_with(BASE + 'merge_variables', timeout=(2, 25), allow_redirects=False)
         self.assertEqual(set(result), set(self.raw) - {'trmnl'})
         self.assertEqual(result['private_plugin_384908'], {'merge_variables': {'aqi': 20}})
+
+    def test_slow_request_leaves_time_for_read(self):
+        for elapsed, wait in ((18, 2), (21, 0)):
+            self.sleep.reset_mock()
+            with patch('fetch_sources.time.monotonic', side_effect=[100, 100 + elapsed]):
+                fetch(self.session)
+            if wait:
+                self.sleep.assert_called_once_with(wait)
+            else:
+                self.sleep.assert_not_called()
 
     def test_no_retry_or_redirect(self):
         for code in (302, 401, 503):
@@ -28,6 +40,7 @@ class SourceTests(unittest.TestCase):
                 fetch(self.session)
             self.session.post.assert_called_once()
             self.session.get.assert_not_called()
+            self.sleep.assert_not_called()
 
     def test_invalid_read(self):
         self.session.get.return_value.status_code = 401

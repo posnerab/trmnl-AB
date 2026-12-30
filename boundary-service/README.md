@@ -41,9 +41,11 @@ is discarded. Weather retains the canonical three-hour freshness check. The
 source helper uses the existing `TRMNL_REFRESH_ALIAS` bearer credential for
 both the refresh and the merge_variables GET in one HTTPS session. It never
 uses the editor MCP key. A rejected refresh or incomplete merge reports
-delayed sources and leaves the last complete input in place. A queued refresh is asynchronous: the
-following read may still contain the previous observations, which remain subject
-to their own freshness checks. Each address gets two seconds to connect, so an unreachable IPv6 route can
+delayed sources and leaves the last complete input in place. A queued refresh is asynchronous.
+The helper waits up to eight seconds after acceptance before its single read,
+shortening the wait if the refresh request consumes the first 20 seconds.
+Previous observations remain subject to their own freshness checks.
+Each address gets two seconds to connect, so an unreachable IPv6 route can
 fall through to IPv4 within the helper deadline. The response timeouts are
 20 seconds for refresh and 25 seconds for the read. Ambiguous refresh
 submissions are not replayed.
