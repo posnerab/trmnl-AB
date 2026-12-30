@@ -15,8 +15,8 @@ class SourceTests(unittest.TestCase):
 
     def test_only_display_data(self):
         result = fetch(self.session)
-        self.session.post.assert_called_once_with(BASE + 'refreshes', json={}, timeout=20, allow_redirects=False)
-        self.session.get.assert_called_once_with(BASE + 'merge_variables', timeout=25, allow_redirects=False)
+        self.session.post.assert_called_once_with(BASE + 'refreshes', json={}, timeout=(2, 20), allow_redirects=False)
+        self.session.get.assert_called_once_with(BASE + 'merge_variables', timeout=(2, 25), allow_redirects=False)
         self.assertEqual(set(result), set(self.raw) - {'trmnl'})
         self.assertEqual(result['private_plugin_384908'], {'merge_variables': {'aqi': 20}})
 
@@ -37,3 +37,10 @@ class SourceTests(unittest.TestCase):
         self.raw['weather_140203'] = {}
         with self.assertRaises(ValueError):
             fetch(self.session)
+
+    def test_lost_response_does_not_replay_a_refresh(self):
+        self.session.post.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            fetch(self.session)
+        self.session.post.assert_called_once()
+        self.session.get.assert_not_called()

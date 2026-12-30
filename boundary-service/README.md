@@ -43,7 +43,10 @@ both the refresh and the merge_variables GET in one HTTPS session. It never
 uses the editor MCP key. A rejected refresh or incomplete merge reports
 delayed sources and leaves the last complete input in place. A queued refresh is asynchronous: the
 following read may still contain the previous observations, which remain subject
-to their own freshness checks. Ambiguous refresh submissions are not replayed.
+to their own freshness checks. Each address gets two seconds to connect, so an unreachable IPv6 route can
+fall through to IPv4 within the helper deadline. The response timeouts are
+20 seconds for refresh and 25 seconds for the read. Ambiguous refresh
+submissions are not replayed.
 
 **Activation gate:** keep the original playlist item visible until both the
 Redirect image is verified and ongoing source refresh is configured. A hidden

@@ -10,10 +10,13 @@ BASE = 'https://trmnl.com/api/plugin_settings/140532/'
 def fetch(session):
     # Never replay an uncertain submission. A failed refresh must not be
     # reported as healthy just because an old merge can still be read.
-    response = session.post(BASE + 'refreshes', json={}, timeout=20, allow_redirects=False)
+    # Requests gives every resolved address its own connect timeout. Keep
+    # unreachable addresses from consuming the helper's entire 55s lifetime.
+    # Never retry a POST that may already have reached the server.
+    response = session.post(BASE + 'refreshes', json={}, timeout=(2, 20), allow_redirects=False)
     if not 200 <= response.status_code < 300:
         raise ValueError('Refresh unavailable')
-    response = session.get(BASE + 'merge_variables', timeout=25, allow_redirects=False)
+    response = session.get(BASE + 'merge_variables', timeout=(2, 25), allow_redirects=False)
     if response.status_code != 200:
         raise ValueError('Read unavailable')
     raw = response.json()['data']['transform_raw_input']
