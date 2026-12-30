@@ -25,4 +25,10 @@ function matchesFrame(frame, payload) {
 function selectFrame(frames, now) {
   return frames.filter(f => f.validFrom <= now && now < f.validUntil).sort((a,b) => b.validFrom - a.validFrom)[0];
 }
-module.exports = { payloadAt, refreshSeconds, fingerprint, selectFrame, matchesFrame };
+function retryDelay(failures, remaining) {
+  const delay=Math.min(120000,15000*2**Math.min(3,failures-1));
+  // A missing or imminent screen has priority over speculative pre-rendering.
+  if(!Number.isFinite(remaining) || remaining<60000) return Math.min(delay,30000);
+  return Math.min(delay,remaining-30000);
+}
+module.exports = { retryDelay, payloadAt, refreshSeconds, fingerprint, selectFrame, matchesFrame };

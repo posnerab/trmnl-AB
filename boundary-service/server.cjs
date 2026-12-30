@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { Renderer } = require('./renderer.cjs');
-const { payloadAt, refreshSeconds, fingerprint, selectFrame, matchesFrame } = require('./planner.cjs');
+const { retryDelay, payloadAt, refreshSeconds, fingerprint, selectFrame, matchesFrame } = require('./planner.cjs');
 const { openMeteoURL, fromOpenMeteo } = require('./vendor/weather-mamish/score.js');
 // Zippopotam.us coordinates used by Weather Mamish when Milwaukee ZIP 53216 is selected.
 const mamishURL = openMeteoURL(43.0859, -87.9742);
@@ -14,8 +14,9 @@ let mamishWeather = null, nextMamishFetch = 0;
 const exec = promisify(execFile);
 const state = process.env.STATE_DIRECTORY || '/var/lib/trmnl-boundary';
 const publicBase = process.env.PUBLIC_BASE || 'https://zmanim.abie.live/trmnl';
-const renderer = new Renderer(path.join(state,'assets'), process.env.CHROMIUM_PATH || '/usr/bin/chromium');
-let input = {}, frames = [], fallback, lastSources = 0, lastSolar = 0, lastFrame = 0;
+const renderer = new Renderer(path.join(state,'assets'), process.env.CHROMIUM_PATH || '/usr/bin/chromium', process.env.TRMNL_MAC_RENDER==='1');
+let input = {}, frames = [], fallback, lastSources = 0, lastSolar = 0;
+let failures=0, retryAt=0, savedFrames='', nextCheck=0;
 let sourceStatus = 'pending', solarStatus = 'pending';
 const isoDay = date => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 const shiftDay = (key,n)=>new Date(Date.parse(key+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -59,36 +60,56 @@ async function sources() {
 }
 async function makeFrame(payload, validFrom) {
   const temporary=path.join(state,'frame.png');
-  await renderer.render(payload,temporary);
+  const source=await renderer.render(payload,temporary);
   const bytes=await fs.readFile(temporary);
   const hash=crypto.createHash('sha256').update(bytes).digest('hex');
   const name=`${hash}.png`;
   await fs.rename(temporary,path.join(state,'images',name));
-  return {name, fingerprint:fingerprint(payload),validFrom,validUntil:Date.parse(payload.next_transition_at),nextTransition:payload.next_transition_at, nextZman:payload.next_zman,contextTile:[payload.mamish && 'mamish', payload.lunar && 'lunar'].filter(Boolean).join('+'),mamishScore:payload.mamish?.score??null,
+  return {name,source, fingerprint:fingerprint(payload),validFrom,validUntil:Date.parse(payload.next_transition_at),nextTransition:payload.next_transition_at, nextZman:payload.next_zman,contextTile:[payload.mamish && 'mamish', payload.lunar && 'lunar'].filter(Boolean).join('+'),mamishScore:payload.mamish?.score??null,
     mamishLabel:payload.mamish?.label??null, mamishObservedAt:payload.mamish?.observedAt??null, renderedAt:Date.now()};
 }
 async function prepare() {
   const now=Date.now();
+  const calendar=input, weather=mamishWeather;
+  if(now < retryAt || now < nextCheck) return;
   try {
-    const payload=payloadAt(input,now,mamishWeather), current=selectFrame(frames,now);
-    if(!matchesFrame(current,payload) || now-lastFrame>=900000) {
+    const payload=payloadAt(calendar,now,weather), current=selectFrame(frames,now);
+    if(!matchesFrame(current,payload) || now-current.renderedAt>=900000) {
       const frame=await makeFrame(payload,now);
-      frames=frames.filter(f=>f.validFrom<now && f.validUntil<=now).concat(frame); lastFrame=Date.now();
+      // Keep a matching future frame across a footer refresh.
+      frames=frames.filter(f=>f.validUntil<=now || f.validFrom===frame.validUntil).concat(frame);
     }
     // Have the post-boundary screen in memory/disk before a sleeping device wakes.
     const boundary=Date.parse(payload.next_transition_at);
     const target=boundary+1;
     if(boundary-now<=16*60000) {
-      const nextPayload=payloadAt(input,target,mamishWeather);
-      if(!frames.some(f=>f.validFrom===boundary && matchesFrame(f,nextPayload))) {
+      const nextPayload=payloadAt(calendar,target,weather);
+      frames=frames.filter(f=>f.validFrom!==boundary || matchesFrame(f,nextPayload));
+      if(!frames.some(f=>f.validFrom===boundary)) {
         const nextFrame=await makeFrame(nextPayload,boundary);
         frames=frames.filter(f=>f.validFrom!==boundary).concat(nextFrame);
       }
     }
     frames=frames.filter(f=>f.validUntil>now-3600000).slice(-8);
-    await atomic('frames.json',frames);
-  } catch { console.error('Screen preparation delayed; serving bounded fallback if needed'); }
-  finally { await renderer.close(); }
+    const serialized=JSON.stringify(frames);
+    if(serialized!==savedFrames) {
+      await atomic('frames.json',frames);
+      savedFrames=serialized;
+    }
+    failures=0;
+    retryAt=0;
+    // Re-evaluate freshness at least every minute and before each transition.
+    nextCheck=Math.min(now+60000,boundary,selectFrame(frames,now).renderedAt+900000,
+      boundary-now>16*60000 ? boundary-16*60000 : Infinity);
+  } catch {
+    const at=Date.now();
+    retryAt=at+retryDelay(++failures,selectFrame(frames,at)?.validUntil-at);
+    console.error('Screen preparation delayed; serving bounded fallback if needed');
+  }
+  finally {
+    if(calendar!==input || weather!==mamishWeather) nextCheck=0;
+    await renderer.close();
+  }
 }
 function json(res,status,body) { res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body)); }
 async function handler(req,res) {
@@ -103,7 +124,7 @@ async function handler(req,res) {
   }
   if(req.url==='/trmnl/health') {
     const frame=selectFrame(frames,now);
-    return json(res,frame?200:503,{ready:!!frame,solar:solarStatus,sources:sourceStatus,rendered_at:frame?.renderedAt,next_transition_at:frame?.nextTransition,next_zman:frame?.nextZman,context_tile:frame?.contextTile,mamish_score:frame?.mamishScore,mamish_label:frame?.mamishLabel,mamish_observed_at:frame?.mamishObservedAt,prepared_frames:frames.filter(f=>f.validUntil>now).length});
+    return json(res,frame?200:503,{ready:!!frame,renderer:frame?.source,solar:solarStatus,sources:sourceStatus,rendered_at:frame?.renderedAt,next_transition_at:frame?.nextTransition,next_zman:frame?.nextZman,context_tile:frame?.contextTile,mamish_score:frame?.mamishScore,mamish_label:frame?.mamishLabel,mamish_observed_at:frame?.mamishObservedAt,prepared_frames:frames.filter(f=>f.validUntil>now).length});
   }
   const match=req.url.match(/^\/trmnl\/images\/([a-f0-9]{64}\.png)$/);
   if(match) {
@@ -124,11 +145,21 @@ async function main() {
   // Network fetches never block display/image requests or boundary promotion.
   let loading=false;
   const load=async()=>{if(loading)return;loading=true;try{await Promise.all([sources(), refreshMamish()]);}finally{loading=false;}};
-  await load();
+  // Serve a valid cached calendar even when a source request is slow.
   let working=false;
   const work=async()=>{if(working)return;working=true;try{await prepare();}finally{working=false;}};
+  const refresh=async()=>{
+    const before=input, weather=mamishWeather;
+    await load();
+    if(before!==input || weather!==mamishWeather) {nextCheck=0;await work();}
+  };
+  const prepareTimer=setInterval(work,10000),sourceTimer=setInterval(refresh,30000);
+  const firstLoad=load();
+  await Promise.race([firstLoad,new Promise(resolve=>setTimeout(resolve,4000))]);
+  if(input.IDX_0) await work();
+  await firstLoad;
+  nextCheck=0;
   await work();
-  const prepareTimer=setInterval(work,10000),sourceTimer=setInterval(load,30000);
   const cleanupTimer=setInterval(async()=>{
     for(const name of await fs.readdir(path.join(state,'images'))) {
       if(!/^[a-f0-9]{64}\.png$/.test(name)||name===fallback||frames.some(f=>f.name===name))continue;

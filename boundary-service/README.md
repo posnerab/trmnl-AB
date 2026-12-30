@@ -138,3 +138,41 @@ about four seconds after Tefilla's 9:59:03 boundary. The hidden merged source al
 completed an explicit API refresh. This proves image delivery and accepted wake
 timing, not a photograph of the panel or a subsequently observed transition.
 Source backups and detailed receipts stay local.
+
+## Rendering on Abie-mini
+
+The Pi still owns sources, frame selection, deadlines, one-bit conversion and
+HTTP delivery. With `TRMNL_MAC_RENDER=1` the renderer sends one bounded
+display payload to Abie-mini through the existing noninteractive SSH alias.
+The Mac runs an offline headless WebKit page, returns an 800×480 PNG over
+stdout and exits. No network listener, login item or persistent browser is
+needed. No account credential or raw source merge is sent. The Pi checks the
+PNG framing and dimensions before conversion. An SSH error, timeout or invalid
+response falls back to the existing sandboxed Pi renderer with a two-minute
+cooldown before the next Mac attempt. Omit the flag to use only local rendering.
+The health route's renderer field identifies the producer of the current image.
+
+On the Mac as abie, prepare a new private release inside
+`~/.local/share/trmnl-render`. Under it copy these files with relative paths
+intact from the matched parent and plugin revisions.
+
+- `boundary-service/{renderer.cjs,mac-frame.cjs,package.json,package-lock.json}`
+- `plugins/zmanim/src/full.liquid`
+- The Pi's pinned `/var/lib/trmnl-boundary/assets/{plugins.css,plugins.js}`
+  into the release's `assets/` directory.
+
+Run `npm ci --omit=dev --ignore-scripts` with a private cache from the new
+release's boundary-service directory. Install the matching WebKit with
+`PLAYWRIGHT_SKIP_BROWSER_GC=1 node node_modules/playwright-core/cli.js install webkit`.
+Verify a fixture over stdin with `/opt/homebrew/bin/node mac-frame.cjs`, then
+atomically point `~/.local/share/trmnl-render/current` at the verified release.
+Verify the Pi can run the fixed SSH command with strict host checking, inspect
+the converted image and preserve the previous target for rollback. Mirror
+future template and framework changes on both hosts before enabling offload.
+
+An unchanged frame index stays on disk. Checks run on source changes, at
+the preparation threshold, at transitions and at least once per minute.
+The 15-minute footer refresh and all original freshness limits still apply.
+Failures use bounded backoff. Missing or imminent screens retry within
+30 seconds plus one scheduler tick. Source downloads run independently
+of the first render from the cached calendar.
