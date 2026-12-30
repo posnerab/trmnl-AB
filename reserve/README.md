@@ -55,6 +55,18 @@ sudo -n systemd-run --wait --collect -p PrivateMounts=yes \
   /usr/local/lib/trmnl-reserve/radio.py --test
 ```
 
+A second check runs alongside standby. It uses virtual interfaces only,
+a synthetic DHCP client and the installed radio firewall. It verifies the
+current PNG dimensions, bit depth and digest. Install check_forwarding.py
+in the same root-owned directory as radio.py before use.
+
+```sh
+sudo -n systemd-run --pipe --wait --collect -p PrivateMounts=yes \
+  -p KillMode=mixed -p RuntimeMaxSec=65 -p LimitCORE=0 \
+  /usr/bin/unshare --mount --propagation private /usr/bin/python3 -IB \
+  /usr/local/lib/trmnl-reserve/check_forwarding.py
+```
+
 To roll back, disable --now trmnl-reserve.service. Confirm the radio has
 returned to the host, set wlan0 managed yes and restore the previously
 disabled Wi-Fi radio with nmcli radio wifi off. Leave Ethernet connected.
@@ -92,8 +104,7 @@ python3 -B -m unittest discover -s reserve
 git clone -b v1.8.23 --depth 1 https://github.com/usetrmnl/trmnl-firmware.git "$work/fw"
 node reserve/calendar.cjs 2026-12-30 2028-01-01 "$work/fw/include/almanac.h"
 python3 reserve/prepare.py "$work/fw"
-c++ -std=c++17 -I"$work/fw/include" reserve/test_calendar.cpp -o "$work/test"
-"$work/test"
+python3 reserve/check_wake.py "$work/fw"
 (cd "$work/fw" && pio run -e trmnl -j 2)
 ```
 
