@@ -25,5 +25,5 @@ for file, (before, after) in hooks.items():
     if original.count(before) != 1 or dst.read_text() not in (original,updated):
         sys.exit('Unexpected source: '+file)
     dst.write_text(updated)
-for file, directory in [('reserve.cpp','src'),('reserve_select.h','include')]:
+for file, directory in [('reserve.cpp','src'),('reserve_select.h','include'),('panel.h','include')]:
     shutil.copyfile(src/file,root/directory/file)

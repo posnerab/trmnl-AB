@@ -31,19 +31,47 @@ function compile(input, start, end) {
     if(!names.has(text)) names.set(text, names.size);
     return names.get(text);
   };
-  const label = text => text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
-    .replace(/[’‘]/g,"'").replace(/[–—]/g,'-').replace(/[^ -~]/g,'').trim();
+  const clean = s => (s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[’‘]/g,"'").replace(/[–—]/g,'-').replace(/·/g,' / ').replace(/ +/g,' ').trim();
+  // The panel draws one glyph at a time. Only the two entirely Hebrew fields
+  // need visual order, and their punctuation stays with the Hebrew letters.
+  const rtl = s => [...(s || '').replace(/[\u0591-\u05c7]/g,'')].reverse().join('');
+  const cbj = require('../../shared/cbj_calendar/schedule.json');
+  const local = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago'});
+  const clock = v => (Number(v.slice(0,2))%12 || 12)+v.slice(2)+(Number(v.slice(0,2))<12?' AM':' PM');
   for(let t=start;t<end;) {
     const p=payloadAt(input,t);
     if(!p.next_zman) throw Error('No next zman at '+new Date(t).toISOString());
     const next=Math.ceil(Date.parse(p.next_transition_at)/1000)*1000;
     if(!(next>t && next-t<=day)) throw Error('Invalid boundary');
     const [name,time]=p.next_zman;
-    const following=p.times[1];
-    const fields=[p.date, p.display_hdate || '', label(name), time,
-      following ? label(following[0])+'   '+following[1] : '', p.next_day?'Tomorrow':'Today'];
-    if(!fields[2] || fields.some(x=>x.length>52 || /[^ -~]/.test(x))) throw Error('Invalid row '+JSON.stringify(fields));
-    const values=fields.map(index);
+    const key=local.format(t);
+    const holiday=p.holiday && p.holiday.detail!=='Today' ? p.holiday.name+' / '+p.holiday.detail : '';
+    const services=[];
+    const add=(title,values)=>{if(values?.length) services.push(title+' '+values.map(clock).join(', '));};
+    add('Mincha',cbj.mincha[key]);
+    for(const [field,title] of [['maariv','Maariv'],['havdalah','Havdalah']])
+      if(cbj[field][key]) add(title,[cbj[field][key]]);
+    const shacharis=cbj.special_services[key]?.map(x=>x.clock);
+    // Hebcal's sunset-aware labels take precedence over civil-date aliases
+    // (e.g. Shira/Shirah and Shevat/Sh'vat). Avoid repeating the weekly note.
+    const notes=(p.today_notes||'').split(' · ').filter(x=>x && !p.special_shabbos?.includes(x));
+    if(!notes.length && !p.special_shabbos && p.holiday?.detail==='Today') notes.push(p.holiday.name);
+    if(p.chanukah_candles) notes.push(p.chanukah_candles+' candle'+(p.chanukah_candles>1?'s':''));
+    const lines=[services.join(' / ')];
+    if(shacharis) lines.push('Shacharis '+shacharis.map(clock).join(', '));
+    for(const w of cbj.kiddush_levana) if(key>=w.start_date && key<=w.end_date)
+      lines.push('Kiddush Levana '+w.start_date.slice(5)+' '+clock(w.start_clock)+' - '+w.end_date.slice(5)+' '+clock(w.end_clock));
+    // After the last event, use the empty right column for tomorrow's
+    // morning rows. 08:00 UTC is before the first Milwaukee morning event.
+    const preview=p.times.length===1 && !p.next_day;
+    const ahead=preview ? payloadAt(input,Date.parse(key)+day+8*3600000).times : p.times.slice(1);
+    const fields=[p.date,p.display_hdate,name,time,p.period.toUpperCase(),rtl(p.hdate_hebrew),
+      p.parasha_english,rtl(p.parasha_hebrew),p.shabbos_candles,p.special_shabbos,
+      notes.join(' / '),holiday,lines[0]||holiday||p.special_shabbos||p.display_hdate,
+      lines.slice(1).join(' / '),...Array.from({length:5},(_,i)=>[ahead[i]?.[0],ahead[i]?.[1]]).flat()].map(clean);
+    if(!fields[2] || fields.some(x=>x.length>180)) throw Error('Invalid row '+JSON.stringify(fields));
+    const values=[...fields.map(index),preview?2:Number(!!p.next_day),ahead.length,Number(!!services.length)];
     if (rows.at(-1)?.values.join()!==values.join()) rows.push({from:t/1000,values});
     t=next;
   }
@@ -54,9 +82,9 @@ function compile(input, start, end) {
 function header({rows,names,end}) {
   return [
     '#pragma once','#include <stdint.h>',
-    'struct Row { uint32_t from; uint16_t date, hebrew, name, clock, following, day; };',
+    'struct Row { uint32_t from; uint16_t date, hebrew, name, clock, period, hdate, parasha, reading, candles, special, today, holiday, detail, extra, ahead[10], tomorrow, count, cbj; };',
     'static const char *const labels[] = {', ...names.map(x=>JSON.stringify(x)+','), '};',
-    'static const Row schedule[] = {', ...rows.map(r=>'{'+[r.from,...r.values].join(',')+'},'), '};',
+    'static const Row schedule[] = {', ...rows.map(({from,values:v})=>'{'+[from,...v.slice(0,14),'{'+v.slice(14,24).join(',')+'}',...v.slice(24)].join(',')+'},'), '};',
     'static const uint32_t expires = '+end+';', ''
   ].join('\n');
 }

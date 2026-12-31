@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#define RESERVE_HOST
 #define RTC_DATA_ATTR
 enum { ESP_SLEEP_WAKEUP_TIMER, PREFERENCES_API_KEY, PREFERENCES_FRIENDLY_ID,
        PREFERENCES_DEVICE_REGISTERED_KEY, BBEP_BLACK, BBEP_WHITE, Inter_18,
@@ -25,18 +26,18 @@ namespace DisplayedImage {
   void cover() { live = false; }
   bool exists() { return live; }
 }
-struct BB_RECT { int w; };
 struct {
   bool allocated = false;
-  std::vector<std::string> text;
-  void setFont(int) {}
-  void getStringBox(const char *s, BB_RECT *rect) { rect->w = (int)strlen(s)*15; }
-  int width() { return 800; }
-  void setCursor(int x, int y) { assert(x >= 0 && y > 0 && y < 480); }
-  void print(const char *s) { assert(allocated); text.emplace_back(s); }
+  unsigned char frame[480][800];
+  void drawPixel(int x,int y,int color) {
+    assert(allocated && x>=0 && x<800 && y>=0 && y<480);
+    frame[y][x]=color==BBEP_BLACK?0:255;
+  }
+  void fillRect(int x,int y,int w,int h,int color) {
+    for(int i=0;i<w;i++) for(int j=0;j<h;j++) drawPixel(x+i,y+j,color);
+  }
   bool getBuffer() { return allocated; }
-  void fillScreen(int) { text.clear(); }
-  void setTextColor(int,int) {}
+  void fillScreen(int) { memset(frame,255,sizeof frame); }
   void freeBuffer() { assert(allocated); allocated = false; }
 } bbep;
 struct {
@@ -59,8 +60,15 @@ static bool failToConnect() {
   return false;
 }
 
-int main() {
+int main(int argc,char **argv) {
   using namespace Reserve;
+  if(argc==2) {
+    now=uint32_t(std::stoul(argv[1]));
+    synced=now-1;
+    assert(failToConnect());
+    fwrite(bbep.frame,1,sizeof bbep.frame,stdout);
+    return 0;
+  }
   unsigned i=1;
   while(i+1<count && (schedule[i].from-schedule[i-1].from<300 ||
                      schedule[i].name==schedule[i-1].name)) ++i;
@@ -76,13 +84,13 @@ int main() {
   emptyPlaylist = false;
   assert(failToConnect() && draws==1 && refreshInterval.seconds==122);
   assert(!DisplayedImage::exists() && need_to_refresh_display==1);
-  assert(bbep.text.at(4)==labels[schedule[i-1].name]);
-  printf("%s %s -> ", bbep.text.at(4).c_str(), bbep.text.at(5).c_str());
+  assert(lastRow==schedule[i-1].from);
+  printf("%s %s -> ", labels[schedule[i-1].name], labels[schedule[i-1].clock]);
   now+=30;
   assert(failToConnect() && draws==1);
   now+=92;
-  assert(failToConnect() && draws==2 && bbep.text.at(4)==labels[schedule[i].name]);
-  printf("%s %s\n", bbep.text.at(4).c_str(), bbep.text.at(5).c_str());
+  assert(failToConnect() && draws==2 && lastRow==schedule[i].from);
+  printf("%s %s\n", labels[schedule[i].name], labels[schedule[i].clock]);
   DisplayedImage::live=true;
   reserveOnline();
   assert(!offline && !lastRow && DisplayedImage::exists());
@@ -91,10 +99,15 @@ int main() {
   drawingOK=true;
   assert(failToConnect() && draws==4);
   now=synced+maxAge;
-  assert(failToConnect() && bbep.text.at(1)=="Schedule unavailable");
+  assert(failToConnect() && !offline && !lastRow);
   assert(!failToConnect());
   wakeup_reason=-1;
   synced=now;
   assert(!failToConnect());
+  wakeup_reason=ESP_SLEEP_WAKEUP_TIMER;
+  for(const auto &row:schedule) {
+    now=synced=row.from;
+    assert(failToConnect() && lastRow==now);
+  }
   puts("Setup, offline transition, redraw suppression, recovery, panel failure, expiry and manual wake passed");
 }

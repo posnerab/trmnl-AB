@@ -6,7 +6,7 @@ import tempfile
 
 src = Path(__file__).resolve().parent
 fw = Path(sys.argv[1]).resolve()
-for name in ('reserve.cpp', 'reserve_select.h'):
+for name in ('reserve.cpp', 'reserve_select.h','panel.h'):
     dest = 'src' if name.endswith('.cpp') else 'include'
     if (fw/dest/name).read_bytes() != (src/name).read_bytes():
         sys.exit('Rebuild candidate using current sources')

@@ -78,12 +78,22 @@ back on timer-wake Wi-Fi or transport failures, with no new server, flash
 partition, credential or network request. The embedded schedule uses the
 same Milwaukee transform as Redirect at build time. It can only include
 CBJ events already published then. Refresh the image for later calendar
-revisions and before the exclusive UTC end. Live screens still take
-precedence and restore the usual weather, AQI and lunar data. Manual wakes
+revisions and before the exclusive UTC end. Live screens take
+precedence and restore the weather, AQI, clothing and live lunar tiles. Manual wakes
 and setup, battery and reset handling remain stock.
 
-Offline rows show the civil and Hebrew dates, Today/Tomorrow, the next
-zman and a second row when available. The clock survives ordinary deep
+The offline frame uses the live Milwaukee selection, civil and Hebrew dates,
+next zman and up to five following times. When only the final zman remains,
+the right column previews tomorrow morning. The weekly section includes the
+English and Hebrew reading, candle lighting, Shabbos notes and Hebcal events.
+The bottom strip pairs published CBJ times with a moon graphic and illuminated
+percentage. Six-hour Astronomy Engine phase angles are interpolated across
+the 360-degree wrap on the board. Weather and network status are omitted.
+When CBJ dates run out, the lower strip switches to calendar information.
+The January–February 2027 schedule ends February 28. A new USB build is
+needed for subsequent CBJ editions. The online calendar updates independently.
+
+The clock survives ordinary deep
 sleep. Offline time is approximate and may drift. After 72 hours since
 the last successful clock sync the firmware withdraws cached times.
 A power cycle needs a new clock sync. Wake delay is bounded to 60–900
@@ -103,12 +113,18 @@ python3 -B -m unittest discover -s boundary-service
 python3 -B -m unittest discover -s reserve
 git clone -b v1.8.23 --depth 1 https://github.com/usetrmnl/trmnl-firmware.git "$work/fw"
 node reserve/calendar.cjs 2026-12-30 2028-01-01 "$work/fw/include/almanac.h"
+# In a private environment with Pillow 13.0.0 and astronomy-engine 2.1.19.
+# Use local Roboto Regular, Roboto Bold and a Hebrew font (tested with Arial).
+python3 reserve/art.py "$work/fw/include/almanac.h" "$regular" "$bold" "$hebrew" "$work/fw/include/art.h"
 python3 reserve/prepare.py "$work/fw"
 python3 reserve/check_wake.py "$work/fw"
 (cd "$work/fw" && pio run -e trmnl -j 2)
 ```
 
-Keep firmware, compiled calendar, backups and device receipts private.
+The host test draws every interval with bounds assertions. For a visual check,
+compile test_wake.cpp with the same mock headers and pass a UTC epoch second.
+Its stdout is an 800 by 480 grayscale frame, one byte per pixel.
+Keep firmware, font data, compiled calendar, backups and device receipts private.
 The build is not installed by generating it. Use a data cable and verify
 the ESP32-C3 and exact station MAC, existing partition map, active slot
 and backup before writing. Preserve NVS and pairing. Never write a merged
