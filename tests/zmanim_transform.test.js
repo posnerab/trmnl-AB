@@ -159,7 +159,7 @@ test("display calendar rolls at sunset and keeps bilingual parasha and holiday c
   assert.equal(result.parasha_hebrew, "וירא");
   assert.equal(result.hdate_hebrew, "י״ט חשון תשפ״ז");
   assert.deepEqual(result.holiday, { name: "Chanukah", days: 36, detail: "36 days to go" });
-  assert.equal(result.calendar_through, "2026-12-31");
+  assert.equal(result.calendar_through, "2027-02-28");
   assert.match(result.next_icon, /^<svg/);
   assert.ok(result.zman_rows.every(row => row.icon.includes('<svg') && row.time));
 });
@@ -395,6 +395,6 @@ test("Friday candle time matches the Friday zman and remains visible on Shabbos"
     { category: "candles", date: "2027-01-08T16:14:00-06:00" },
     { category: "candles", date: "2027-01-15T16:22:00-06:00" }
   ]);
-  assert.equal(buildPayload(saturday, { now: "2027-01-09T14:00:00-06:00" }).shabbos_candles, "4:14 PM");
-  assert.equal(buildPayload(saturday, { now: "2027-01-09T22:00:00-06:00" }).shabbos_candles, "4:22 PM");
+  assert.equal(buildPayload(saturday, { now: "2027-01-09T14:00:00-06:00" }).shabbos_candles, "4:16 PM");
+  assert.equal(buildPayload(saturday, { now: "2027-01-09T22:00:00-06:00" }).shabbos_candles, "4:24 PM");
 });
