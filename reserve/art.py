@@ -22,13 +22,13 @@ with Path(target).open("w", encoding="ascii", newline="\n") as out:
     emit("static const uint16_t rtlCodes[] = {"+",".join(str(ord(ch)) for ch in alphabet[95:])+"};")
     bits = bytearray()
     emit("static const Glyph atlas[][%d] = {" % len(alphabet))
-    for size, face in [(15, regular), (18, regular), (19, bold), (28, bold), (66, regular)]:
+    for size, face in [(15, regular), (18, regular), (19, bold), (28, bold), (36, bold), (54, bold), (96, bold), (124, bold)]:
         latin = ImageFont.truetype(face, size)
         rtl = ImageFont.truetype(hebrew, size)
         emit("{")
         for ch in alphabet:
             font = rtl if ord(ch) >= 127 else latin
-            if size == 66 and ch not in '0123456789:':
+            if size >= 96 and ch not in '0123456789:':
                 emit("{},")
                 continue
             x,y,right,bottom = font.getbbox(ch, anchor="ls")

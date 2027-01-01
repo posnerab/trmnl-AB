@@ -31,9 +31,12 @@ npm run zmanim -- --at 2026-06-07T13:47
 npm run zmanim -- --at 2026-12-04T16:00
 ```
 
-Run the deterministic boundary tests with:
+### Boundary and layout tests
+
+Install the pinned renderer dependencies for the Liquid layout tests first.
 
 ```bash
+npm ci --prefix boundary-service --ignore-scripts
 npm test
 ```
 

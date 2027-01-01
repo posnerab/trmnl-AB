@@ -84,7 +84,11 @@ and setup, battery and reset handling remain stock.
 
 The offline frame uses the live Milwaukee selection, civil and Hebrew dates,
 next zman and up to five following times. When only the final zman remains,
-the right column previews tomorrow morning. The weekly section includes the
+the right column previews tomorrow morning. On Friday before sunset, the second clock is for candle lighting, with
+upcoming times in a strip below the reading. The candle clock fills the row
+when it becomes the next zman and loses its highlight after it passes.
+Other days use the two-candle icon and time beside the weekly notes.
+The weekly section includes the
 English and Hebrew reading, candle lighting, Shabbos notes and Hebcal events.
 The bottom strip pairs published CBJ times with a moon graphic and illuminated
 percentage. Six-hour Astronomy Engine phase angles are interpolated across
@@ -114,7 +118,7 @@ python3 -B -m unittest discover -s reserve
 git clone -b v1.8.23 --depth 1 https://github.com/usetrmnl/trmnl-firmware.git "$work/fw"
 node reserve/calendar.cjs 2026-12-30 2028-01-01 "$work/fw/include/almanac.h"
 # In a private environment with Pillow 13.0.0 and astronomy-engine 2.1.19.
-# Use local Roboto Regular, Roboto Bold and a Hebrew font (tested with Arial).
+# Use local Arial Regular, Arial Bold and Arial Bold for Hebrew.
 python3 reserve/art.py "$work/fw/include/almanac.h" "$regular" "$bold" "$hebrew" "$work/fw/include/art.h"
 python3 reserve/prepare.py "$work/fw"
 python3 reserve/check_wake.py "$work/fw"
